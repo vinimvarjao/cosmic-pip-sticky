@@ -1,7 +1,7 @@
 [Unit]
 Description=Keep Picture-in-Picture windows on top on COSMIC
 PartOf=graphical-session.target
-After=graphical-session.target
+After=cosmic-session.target
 
 [Service]
 ExecStart=/usr/bin/python3 -I %h/.local/bin/cosmic-pip-sticky
