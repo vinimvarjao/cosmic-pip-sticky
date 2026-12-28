@@ -45,6 +45,10 @@ Meet uses *Document Picture-in-Picture*: a small web page with participants and 
 | Meet in Chromium, Brave, Edge or an installed web app | Not supported |
 | Over fullscreen windows | Not tested |
 
+## Why does the PiP window open at the top center?
+
+That is where COSMIC places a new floating window. This service does not move it: we found no way for a program to choose the position. Drag it where you want.
+
 ## Troubleshooting
 
 See what the service is doing (it never logs window titles):

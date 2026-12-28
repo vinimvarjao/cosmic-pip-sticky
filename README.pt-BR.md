@@ -45,6 +45,10 @@ O Meet usa *Document Picture-in-Picture*: uma pequena página com participantes 
 | Meet no Chromium, Brave, Edge ou como app web instalado | Sem suporte |
 | Por cima de janelas em tela cheia | Não testado |
 
+## Por que a janela PiP abre no centro-superior?
+
+É onde o COSMIC coloca uma janela flutuante nova. Este serviço não a move: não encontramos um jeito de um programa escolher a posição. Arraste para onde quiser.
+
 ## Problemas
 
 Veja o que o serviço está fazendo (ele nunca registra títulos de janelas):
