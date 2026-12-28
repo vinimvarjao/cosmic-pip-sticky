@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Make Picture-in-Picture windows sticky (on top, on every workspace) on COSMIC.
+"""Make Picture-in-Picture windows sticky (on top, on every workspace) on COSMIC,
+and give keyboard focus back to the window that had it before they appeared.
 
 Event driven: it sleeps until the compositor announces a window, so there is no
 polling. Standard library only.
@@ -18,9 +19,12 @@ import sys
 
 # Titles Chrome and Firefox give to their video PiP window.
 VIDEO_PIP = re.compile(os.environ.get("PIP_REGEX") or r"^picture[- ]in[- ]picture$", re.I)
-STICKY = 4  # "sticky" in zcosmic_toplevel_handle_v1.state
+# Values of zcosmic_toplevel_handle_v1.state
+ACTIVATED = 2
+STICKY = 4
 
-WANTED = {"ext_foreign_toplevel_list_v1": 1,
+WANTED = {"wl_seat": 1,
+          "ext_foreign_toplevel_list_v1": 1,
           "zcosmic_toplevel_info_v1": 3,
           "zcosmic_toplevel_manager_v1": 4}
 
@@ -57,6 +61,8 @@ class Watcher:
         self.globals, self.bound = {}, {}
         self.windows = {}  # foreign toplevel handle id -> window data
         self.cosmic = {}   # COSMIC handle id -> foreign toplevel handle id
+        self.focused = []  # handles in the order they were last activated
+        self.started = False  # True once the windows already open were listed
         self.roundtrips = 0
 
     def new_id(self):
@@ -119,7 +125,11 @@ class Watcher:
         elif obj in self.cosmic and opcode == 8:  # state
             window = self.windows[self.cosmic[obj]]
             count = struct.unpack_from("<I", body)[0] // 4
-            window["sticky"] = STICKY in struct.unpack_from(f"<{count}I", body, 4)
+            states = struct.unpack_from(f"<{count}I", body, 4)
+            window["sticky"] = STICKY in states
+            if ACTIVATED in states:
+                self.forget(self.cosmic[obj])
+                self.focused.append(self.cosmic[obj])
             window["has_state"] = True
             if window.get("ready"):
                 self.stick(window)
@@ -127,11 +137,13 @@ class Watcher:
     def on_window(self, handle, opcode, body):
         window = self.windows[handle]
         if opcode == 0:  # closed
+            self.forget(handle)
             del self.windows[handle]
             del self.cosmic[window["cosmic"]]
             self.send(window["cosmic"], 0)
             self.send(handle, 0)
         elif opcode == 1:  # done
+            window.setdefault("new", self.started)
             window["ready"] = True
             if window.get("has_state"):
                 self.stick(window)
@@ -147,28 +159,50 @@ class Watcher:
             if missing:
                 sys.exit(f"compositor lacks {', '.join(sorted(missing))} (is this COSMIC?)")
             # The manager is bound first so it exists when windows are announced.
-            for interface in ("zcosmic_toplevel_manager_v1", "zcosmic_toplevel_info_v1",
+            for interface in ("wl_seat", "zcosmic_toplevel_manager_v1", "zcosmic_toplevel_info_v1",
                               "ext_foreign_toplevel_list_v1"):
                 self.bind(interface)
             print("watching for Picture-in-Picture windows", flush=True)
+            self.callback = self.sync()
+        elif self.roundtrips == 2:
+            self.started = True
         if self.once:
             if self.roundtrips == 3:
                 print(f"{len(self.windows)} windows seen")
                 sys.exit(0)
             self.callback = self.sync()
 
+    def forget(self, handle):
+        if handle in self.focused:
+            self.focused.remove(handle)
+
+    def previous_window(self):
+        """The window focused most recently that is not a PiP window."""
+        for handle in reversed(self.focused):
+            window = self.windows[handle]
+            if not pip_kind(window.get("title", ""), window.get("app_id", "")):
+                return window
+        return None
+
     def stick(self, window):
-        # Only once per window, so unsticking by hand is respected.
-        if window.get("handled") or window.get("sticky"):
+        # Only once per window, so unsticking or focusing it by hand is respected.
+        if window.get("handled"):
             return
         kind = pip_kind(window.get("title", ""), window.get("app_id", ""))
         if not kind:
             return
         window["handled"] = True
         # Titles are not logged: a Meet title carries the meeting code.
-        print(f"{kind} PiP found" + (" (dry run)" if self.dry_run else ", made sticky"), flush=True)
-        if not self.dry_run:
-            self.send(self.bound["zcosmic_toplevel_manager_v1"], 11, u32(window["cosmic"]))
+        print(f"{kind} PiP found" + (" (dry run)" if self.dry_run else ""), flush=True)
+        if self.dry_run:
+            return
+        manager = self.bound["zcosmic_toplevel_manager_v1"]
+        if not window.get("sticky"):
+            self.send(manager, 11, u32(window["cosmic"]))  # set_sticky
+        previous = self.previous_window()
+        # A PiP window that was already open when we started keeps its focus.
+        if window["new"] and previous:
+            self.send(manager, 2, u32(previous["cosmic"], self.bound["wl_seat"]))  # activate
 
 
 if __name__ == "__main__":

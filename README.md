@@ -8,6 +8,7 @@ A tiny background service for the **COSMIC desktop** (Pop!_OS and other distros)
 - Event driven: no polling
 - Uses COSMIC's own "sticky window" feature over Wayland
 - Meet's PiP also leaves the auto-tiling grid, because sticky windows float
+- A new PiP window does not keep the keyboard: focus goes back to the window you were using, so shortcuts like Ctrl+Tab keep working
 
 ## Install
 

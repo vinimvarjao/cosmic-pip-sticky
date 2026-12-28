@@ -8,6 +8,7 @@ Um serviço pequeno para o **desktop COSMIC** (Pop!_OS e outras distros) que dei
 - Reage a eventos: não fica verificando as janelas de tempos em tempos
 - Usa a própria função de "janela fixa" (sticky) do COSMIC, via Wayland
 - O PiP do Meet também sai do auto-tiling, porque janelas fixas ficam flutuando
+- Uma janela PiP nova não fica com o teclado: o foco volta para a janela que você estava usando, e atalhos como Ctrl+Tab continuam funcionando
 
 ## Instalação
 
